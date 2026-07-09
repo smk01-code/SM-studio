@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SM Studio — Video Editor</title>
+<meta name="description" content="SM Studio helps YouTube creators turn raw footage into binge-worthy content.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+/* ============================================================
+   EDIT ME — everything you'll want to change lives at the top
+   of the JS block at the bottom of this file (search for
+   "EDITABLE CONTENT"). Change text/links there, not here.
+   ============================================================ */
+
+:root{
+  --bg-deep:#0a0f0d;
+  --bg-panel:#101613;
+  --bg-panel-2:#151d19;
+  --teal:#1f4e4a;
+  --teal-bright:#2f7a72;
+  --amber:#e8a33d;
+  --amber-dim:#a97a34;
+  --text-primary:#f2efe9;
+  --text-muted:#8b9691;
+  --line:#22302b;
+  --font-display:'Bebas Neue', sans-serif;
+  --font-mono:'IBM Plex Mono', monospace;
+  --font-body:'Inter', sans-serif;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+html{scroll-behavior:smooth;}
+
+body{
+  background:var(--bg-deep);
+  color:var(--text-primary);
+  font-family:var(--font-body);
+  line-height:1.5;
+  overflow-x:hidden;
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; scroll-behavior:auto !important;}
+}
+
+a{color:inherit;}
+img,video{max-width:100%;display:block;}
+
+/* film grain overlay */
+.grain{
+  position:fixed; inset:0; pointer-events:none; z-index:100;
+  opacity:0.035; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- nav ---------- */
+header{
+  position:sticky; top:0; z-index:50;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:20px clamp(20px,5vw,64px);
+  background:rgba(10,15,13,0.85);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+.brand{
+  font-family:var(--font-display);
+  font-size:26px;
+  letter-spacing:1px;
+  color:var(--text-primary);
+  text-decoration:none;
+  display:flex; align-items:center; gap:10px;
+}
+.brand-dot{width:8px;height:8px;border-radius:50%;background:var(--amber);
+  box-shadow:0 0 12px var(--amber);
+  animation:pulse 2s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+
+.nav-right{display:flex;align-items:center;gap:28px;}
+.timecode{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:1px;
+  color:var(--text-muted);
+  display:flex; align-items:center; gap:8px;
+}
+.timecode::before{content:'REC';color:var(--amber);font-weight:600;}
+.nav-cta{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:0.5px;
+  padding:9px 18px;
+  border:1px solid var(--teal-bright);
+  border-radius:2px;
+  text-decoration:none;
+  color:var(--text-primary);
+  transition:background 0.25s, border-color 0.25s;
+  white-space:nowrap;
+}
+.nav-cta:hover{background:var(--teal-bright);border-color:var(--teal-bright);}
+
+/* ---------- hero ---------- */
+.hero{
+  padding:clamp(60px,12vw,140px) clamp(20px,5vw,64px) clamp(40px,6vw,80px);
+  position:relative;
+}
+.eyebrow{
+  font-family:var(--font-mono);
+  font-size:13px;
+  letter-spacing:3px;
+  color:var(--amber);
+  text-transform:uppercase;
+  margin-bottom:24px;
+  display:flex; align-items:center; gap:12px;
+}
+.eyebrow::before{content:'';width:32px;height:1px;background:var(--amber);}
+
+h1.headline{
+  font-family:var(--font-display);
+  font-size:clamp(48px,9vw,120px);
+  line-height:0.92;
+  letter-spacing:0.5px;
+  max-width:16ch;
+}
+h1.headline .line2{color:var(--text-muted);}
+
+.hero-sub{
+  margin-top:32px;
+  max-width:52ch;
+  font-size:clamp(16px,2vw,19px);
+  color:var(--text-muted);
+  font-weight:400;
+}
+
+/* scrubber - signature element */
+.scrubber{
+  margin-top:56px;
+  max-width:720px;
+}
+.scrubber-track{
+  position:relative;
+  height:3px;
+  background:var(--line);
+  border-radius:2px;
+  overflow:visible;
+}
+.scrubber-fill{
+  position:absolute; left:0; top:0; height:100%;
+  width:38%;
+  background:linear-gradient(90deg, var(--teal-bright), var(--amber));
+  border-radius:2px;
+}
+.playhead{
+  position:absolute; left:38%; top:50%;
+  transform:translate(-50%,-50%);
+  width:14px;height:14px;border-radius:50%;
+  background:var(--amber);
+  box-shadow:0 0 0 4px rgba(232,163,61,0.15);
+}
+.scrubber-labels{
+  display:flex; justify-content:space-between;
+  margin-top:12px;
+  font-family:var(--font-mono);
+  font-size:11px;
+  color:var(--text-muted);
+  letter-spacing:0.5px;
+}
+.scrubber-marks{
+  display:flex; justify-content:space-between;
+  margin-top:6px;
+}
+.scrubber-marks span{
+  font-family:var(--font-mono);
+  font-size:10px;
+  color:var(--line);
+}
+
+/* ---------- section shell ---------- */
+section{padding:clamp(50px,8vw,100px) clamp(20px,5vw,64px);}
+.section-head{
+  display:flex; align-items:baseline; justify-content:space-between;
+  gap:20px; flex-wrap:wrap;
+  margin-bottom:48px;
+  border-bottom:1px solid var(--line);
+  padding-bottom:24px;
+}
+.section-title{
+  font-family:var(--font-display);
+  font-size:clamp(32px,5vw,52px);
+  letter-spacing:0.5px;
+}
+.section-note{
+  font-family:var(--font-mono);
+  font-size:12px;
+  color:var(--text-muted);
+  letter-spacing:0.5px;
+  text-align:right;
+}
+
+/* ---------- work grid ---------- */
+.work-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
+  gap:28px;
+}
+.project-card{
+  background:var(--bg-panel);
+  border:1px solid var(--line);
+  border-radius:4px;
+  overflow:hidden;
+  transition:border-color 0.3s, transform 0.3s;
+}
+.project-card:hover{border-color:var(--teal-bright);transform:translateY(-4px);}
+
+.project-frame{
+  position:relative;
+  aspect-ratio:16/9;
+  background:#000;
+  border-bottom:1px solid var(--line);
+}
+.project-frame iframe{
+  width:100%;height:100%;border:0;
+}
+.frame-marks{
+  position:absolute; inset:0; pointer-events:none;
+  display:flex; justify-content:space-between; align-items:flex-start;
+  padding:10px; opacity:0; transition:opacity 0.3s;
+}
+.project-card:hover .frame-marks{opacity:1;}
+.frame-marks span{
+  font-family:var(--font-mono);
+  font-size:10px;
+  color:var(--amber);
+  background:rgba(10,15,13,0.75);
+  padding:3px 6px;
+  border-radius:2px;
+}
+
+.project-meta{padding:20px 22px 24px;}
+.project-top{
+  display:flex; justify-content:space-between; align-items:flex-start;
+  gap:12px; margin-bottom:8px;
+}
+.project-title{
+  font-family:var(--font-body);
+  font-weight:600;
+  font-size:18px;
+}
+.project-tag{
+  font-family:var(--font-mono);
+  font-size:10px;
+  letter-spacing:0.5px;
+  text-transform:uppercase;
+  color:var(--amber);
+  border:1px solid var(--amber-dim);
+  padding:3px 8px;
+  border-radius:2px;
+  white-space:nowrap;
+}
+.project-desc{
+  font-size:14px;
+  color:var(--text-muted);
+}
+
+/* ---------- about strip ---------- */
+.about{
+  background:var(--bg-panel-2);
+  border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);
+}
+.about-inner{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:48px;
+  align-items:center;
+}
+@media (max-width:760px){.about-inner{grid-template-columns:1fr;}}
+.about-quote{
+  font-family:var(--font-display);
+  font-size:clamp(24px,3.2vw,36px);
+  line-height:1.25;
+  color:var(--text-primary);
+}
+.about-quote .accent{color:var(--amber);}
+.about-facts{
+  font-family:var(--font-mono);
+  font-size:13px;
+  color:var(--text-muted);
+  display:flex; flex-direction:column; gap:14px;
+}
+.fact-row{display:flex; gap:14px; padding-bottom:14px; border-bottom:1px solid var(--line);}
+.fact-row:last-child{border:0;}
+.fact-key{color:var(--amber); min-width:110px;}
+
+/* ---------- contact ---------- */
+.contact{
+  text-align:center;
+  padding-top:clamp(70px,10vw,120px);
+  padding-bottom:clamp(70px,10vw,120px);
+}
+.contact-eyebrow{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:3px;
+  color:var(--text-muted);
+  text-transform:uppercase;
+  margin-bottom:18px;
+}
+.contact-title{
+  font-family:var(--font-display);
+  font-size:clamp(40px,7vw,80px);
+  max-width:18ch;
+  margin:0 auto 40px;
+  line-height:1.02;
+}
+.contact-links{
+  display:flex; justify-content:center; gap:16px; flex-wrap:wrap;
+}
+.contact-link{
+  font-family:var(--font-mono);
+  font-size:14px;
+  letter-spacing:0.5px;
+  padding:14px 28px;
+  border:1px solid var(--line);
+  border-radius:2px;
+  text-decoration:none;
+  transition:border-color 0.25s, background 0.25s;
+}
+.contact-link.primary{
+  background:var(--amber);
+  color:var(--bg-deep);
+  border-color:var(--amber);
+  font-weight:600;
+}
+.contact-link.primary:hover{background:#f4b95c;}
+.contact-link:not(.primary):hover{border-color:var(--teal-bright);}
+
+footer{
+  padding:24px clamp(20px,5vw,64px);
+  border-top:1px solid var(--line);
+  display:flex; justify-content:space-between; align-items:center;
+  font-family:var(--font-mono);
+  font-size:11px;
+  color:var(--text-muted);
+  flex-wrap:wrap; gap:10px;
+}
+
+/* focus visibility */
+a:focus-visible, .project-card:focus-visible{
+  outline:2px solid var(--amber);
+  outline-offset:3px;
+}
+
+@media (max-width:600px){
+  .nav-right .timecode{display:none;}
+  .section-note{text-align:left;}
+}
+</style>
+</head>
+<body>
+
+<div class="grain"></div>
+
+<header>
+  <a href="#" class="brand"><span class="brand-dot"></span><span id="brandName">SM STUDIO</span></a>
+  <div class="nav-right">
+    <div class="timecode" id="liveTimecode">00:00:00:00</div>
+    <a href="#contact" class="nav-cta">Start a project</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="eyebrow">Video Editor</div>
+  <h1 class="headline">RAW FOOTAGE.<br><span class="line2">RE-CUT FOR RETENTION.</span></h1>
+  <p class="hero-sub" id="tagline">Helping YouTube creators turn raw footage into binge-worthy content.</p>
+
+  <div class="scrubber" aria-hidden="true">
+    <div class="scrubber-track">
+      <div class="scrubber-fill"></div>
+      <div class="playhead"></div>
+    </div>
+    <div class="scrubber-marks">
+      <span>|</span><span>|</span><span>|</span><span>|</span><span>|</span><span>|</span><span>|</span><span>|</span>
+    </div>
+    <div class="scrubber-labels">
+      <span>00:00:00</span>
+      <span>SELECTED WORK BELOW</span>
+    </div>
+  </div>
+</section>
+
+<section id="work">
+  <div class="section-head">
+    <div class="section-title">Selected Work</div>
+    <div class="section-note">CLIENT REEL — <span id="projectCount">0</span> CUTS</div>
+  </div>
+  <div class="work-grid" id="workGrid"></div>
+</section>
+
+<section class="about">
+  <div class="about-inner">
+    <div class="about-quote">Every video has a story buried in the raw clips. <span class="accent">My job is finding the cut that keeps people watching.</span></div>
+    <div class="about-facts">
+      <div class="fact-row"><span class="fact-key">SPECIALTY</span><span>YouTube long-form &amp; retention editing</span></div>
+      <div class="fact-row"><span class="fact-key">WORKS WITH</span><span>Creators &amp; brands, worldwide</span></div>
+      <div class="fact-row"><span class="fact-key">TURNAROUND</span><span>Communicated per project</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="contact">
+  <div class="contact-eyebrow">Let's cut something great</div>
+  <div class="contact-title">Send your raw footage. Get back a video people finish watching.</div>
+  <div class="contact-links">
+    <a class="contact-link primary" id="emailLink" href="mailto:sahilk6543217@gmail.com">Email — sahilk6543217@gmail.com</a>
+    <a class="contact-link" id="igLink" href="https://instagram.com/sahil_mk01" target="_blank" rel="noopener">Instagram — @sahil_mk01</a>
+  </div>
+</section>
+
+<footer>
+  <span id="footerBrand">SM STUDIO</span>
+  <span>Portfolio last updated: <span id="footerDate"></span></span>
+</footer>
+
+<script>
+/* ============================================================
+   EDITABLE CONTENT — change everything here, not in the HTML.
+   ============================================================
+
+   HOW TO ADD / EDIT A PROJECT:
+   - Each project is one object in the PROJECTS array below.
+   - source: "drive"  -> id is the file ID from a Google Drive link
+             (the long string between /d/ and /view in your URL)
+   - source: "youtube" -> id is the YouTube video ID
+             (the string after v= or after youtu.be/)
+   - When you switch a video from Drive to YouTube later,
+     just change source and id. Nothing else needs to change.
+*/
+
+const PROJECTS = [
+  {
+    title: "Client Cut 01",
+    category: "YouTube Long-form",
+    desc: "Raw footage re-cut for pacing and retention.",
+    source: "drive",
+    id: "1WyhTXf3gq9Clc3VYunVKu2ndR0J279Ta"
+  },
+  {
+    title: "Client Cut 02",
+    category: "YouTube Long-form",
+    desc: "Story-first edit built to hold attention start to finish.",
+    source: "drive",
+    id: "1gHlQuPuSFWz3knLfvkXGosi30WwYM6IH"
+  }
+];
+
+/* ============================================================
+   Below this line is rendering logic — edit only if you're
+   comfortable with code.
+   ============================================================ */
+
+function embedUrl(project){
+  if(project.source === "drive"){
+    return `https://drive.google.com/file/d/${project.id}/preview`;
+  }
+  if(project.source === "youtube"){
+    return `https://www.youtube.com/embed/${project.id}`;
+  }
+  return "";
+}
+
+function renderProjects(){
+  const grid = document.getElementById("workGrid");
+  const countEl = document.getElementById("projectCount");
+  grid.innerHTML = "";
+  PROJECTS.forEach((p, i) => {
+    const card = document.createElement("div");
+    card.className = "project-card";
+    card.innerHTML = `
+      <div class="project-frame">
+        <iframe src="${embedUrl(p)}" allow="autoplay" allowfullscreen loading="lazy" title="${p.title}"></iframe>
+        <div class="frame-marks">
+          <span>IN ${String(i+1).padStart(2,'0')}</span>
+          <span>OUT</span>
+        </div>
+      </div>
+      <div class="project-meta">
+        <div class="project-top">
+          <div class="project-title">${p.title}</div>
+          <div class="project-tag">${p.category}</div>
+        </div>
+        <div class="project-desc">${p.desc}</div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+  countEl.textContent = String(PROJECTS.length).padStart(2,'0');
+}
+
+function tickTimecode(){
+  const el = document.getElementById("liveTimecode");
+  const start = Date.now();
+  setInterval(() => {
+    const elapsed = Date.now() - start;
+    const totalSec = Math.floor(elapsed/1000);
+    const h = String(Math.floor(totalSec/3600)).padStart(2,'0');
+    const m = String(Math.floor((totalSec%3600)/60)).padStart(2,'0');
+    const s = String(totalSec%60).padStart(2,'0');
+    const f = String(Math.floor((elapsed%1000)/40)).padStart(2,'0');
+    el.textContent = `${h}:${m}:${s}:${f}`;
+  }, 40);
+}
+
+document.getElementById("footerDate").textContent = new Date().toLocaleDateString("en-US", { year:"numeric", month:"short", day:"numeric" });
+
+renderProjects();
+tickTimecode();
+</script>
+
+</body>
+</html>
