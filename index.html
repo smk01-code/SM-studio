@@ -446,15 +446,15 @@ const PROJECTS = [
     title: "Client Cut 01",
     category: "YouTube Long-form",
     desc: "Raw footage re-cut for pacing and retention.",
-    source: "drive",
-    id: "1WyhTXf3gq9Clc3VYunVKu2ndR0J279Ta"
+    source: "locall",
+    id: "Best_looking_BMW_shot_with_DJI_osmo_pocket_3_Edited_on_After_Effects.mp4"
   },
   {
     title: "Client Cut 02",
     category: "YouTube Long-form",
     desc: "Story-first edit built to hold attention start to finish.",
-    source: "drive",
-    id: "1gHlQuPuSFWz3knLfvkXGosi30WwYM6IH"
+    source: "local",
+    id: "💯Амттай_хоолны_эхлэл_сайхан_орчноос_эхэлдэг_😇_Тав_тухтай_мөч_бүрийг.mp4"
   }
 ];
 
@@ -464,12 +464,19 @@ const PROJECTS = [
    ============================================================ */
 
 function embedUrl(project){
+
+  if(project.source === "local"){
+    return `./media/${project.file}`;
+  }
+
   if(project.source === "drive"){
     return `https://drive.google.com/file/d/${project.id}/preview`;
   }
+
   if(project.source === "youtube"){
     return `https://www.youtube.com/embed/${project.id}`;
   }
+
   return "";
 }
 
